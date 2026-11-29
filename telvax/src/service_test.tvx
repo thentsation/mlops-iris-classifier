@@ -1,0 +1,17 @@
+from std.json import Value
+from service import rows_of
+
+fn parse(text: Text) -> Value:
+    let v: Result[Value, Text] = std.json.parse(text)
+    v.unwrap()
+
+fn test_one_flower_is_one_row_as_the_python_reshapes_it():
+    assert_eq(rows_of(parse("[5.1, 3.5, 1.4, 0.2]")), Ok([[5.1, 3.5, 1.4, 0.2]]))
+
+fn test_several_flowers_are_several_rows():
+    assert_eq(rows_of(parse("[[5.1, 3.5, 1.4, 0.2], [6.7, 3, 5.2, 2.3]]")), Ok([[5.1, 3.5, 1.4, 0.2], [6.7, 3.0, 5.2, 2.3]]))
+
+fn test_a_bad_input_is_an_error():
+    assert(rows_of(parse("[1, 2]")).is_err())
+    assert(rows_of(parse("{\"a\": 1}")).is_err())
+    assert(rows_of(parse("[]")).is_err())

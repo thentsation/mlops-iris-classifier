@@ -1,0 +1,16 @@
+from data import load_data
+from train import train, classify, class_number
+
+fn test_training_on_iris_is_accurate_and_classes_are_numbers():
+    let t = load_data("../data/iris.csv").unwrap()
+    let (model, accuracy) = train(t, 20, 42)
+    assert(accuracy >= 0.9 and accuracy <= 1.0)
+    assert_eq(classify(model, [[5.1, 3.5, 1.4, 0.2], [6.7, 3.0, 5.2, 2.3]]), [0, 2])
+
+fn test_the_same_seed_gives_the_same_model():
+    let t = load_data("../data/iris.csv").unwrap()
+    assert_eq(train(t, 5, 7), train(t, 5, 7))
+
+fn test_class_numbers():
+    assert_eq(class_number("2"), 2)
+    assert_eq(class_number("x"), -1)

@@ -1,0 +1,42 @@
+# src/registry/model_registry.py: the run in MLflow (params, metrics, the model as an artifact, a registered version),
+# and the model saved where the service loads it, in place of the BentoML model store.
+from learn.tree import Forest
+from mlflow.client import Client, from_env
+from mlflow.tracking import get_or_create, start_run, end_run, log_param, log_metric, log_artifact
+from mlflow.registry import create_registered_model, create_model_version, set_registered_model_alias
+
+let MODEL_NAME = "iris_classifier"
+let EXPERIMENT_NAME = "iris_classification"
+let DEFAULT_MODEL_PATH = "models/iris_classifier.tvxmodel"
+
+# mlflow.set_experiment, a run with the params and metrics, the model file as an artifact, and a version of the
+# registered model with the alias `champion`. Gives the run id.
+fn log_model_mlflow(c: Client, model: Forest, params: List[(Text, Text)], metrics: List[(Text, Float)]) -> Result[Text, Text]:
+    let run = start_run(c, get_or_create(c, EXPERIMENT_NAME)?, "train")?
+    for (k, v) in params:
+        log_param(c, run.run_id, k, v)?
+    for (k, v) in metrics:
+        log_metric(c, run.run_id, k, v, 0)?
+    log_artifact(c, run, "model/iris_classifier.tvxmodel", std.model.to_bytes(model)?)?
+    end_run(c, run.run_id, "FINISHED")?
+    create_registered_model(c, MODEL_NAME)?
+    let version = create_model_version(c, MODEL_NAME, f"{run.artifact_uri}/model", run.run_id)?
+    set_registered_model_alias(c, MODEL_NAME, "champion", version)?
+    Ok(run.run_id)
+
+# bentoml.sklearn.save_model: the model where the service reads it.
+fn save_model(model: Forest, path: Text) -> Result[(), Text]:
+    match std.path.parent(path):
+        case Some(dir):
+            if not dir.is_empty():
+                std.fs.create_dir(dir)?
+        case None:
+            pass
+    std.model.save(model, path)
+
+fn load_model(path: Text) -> Result[Forest, Text]:
+    std.model.load(path)
+
+# The MLflow server of MLFLOW_TRACKING_URI, when there is one.
+fn tracking() -> Result[Client, Text]:
+    from_env()

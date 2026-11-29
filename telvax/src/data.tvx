@@ -1,0 +1,25 @@
+# src/data/data_loader.py: the iris CSV that `dvc pull` has written (see the `data` target of the Makefile).
+
+# A row of data/iris.csv: four measures and the class, 0 (setosa), 1 (versicolor) or 2 (virginica).
+type Flower:
+    sepal_length: Float
+    sepal_width: Float
+    petal_length: Float
+    petal_width: Float
+    target: Int
+
+fn load_data(path: Text) -> Result[Table[Flower], Text]:
+    if not std.fs.exists(path):
+        return Err(f"{path} is missing: run `dvc pull` (make data) first")
+    let t: Table[Flower] = std.table.read_csv(path)
+    if t.len() == 0:
+        return Err(f"{path} has no rows")
+    Ok(t)
+
+# The features of each row, in the order of the columns (X = df.drop("target", axis=1)).
+fn features(t: Table[Flower]) -> List[List[Float]]:
+    t.to_rows() |> std.iter.map(f => [f.sepal_length, f.sepal_width, f.petal_length, f.petal_width])
+
+# The classes as labels for the forest (y = df["target"]).
+fn labels(t: Table[Flower]) -> List[Text]:
+    t.to_rows() |> std.iter.map(f => f"{f.target}")

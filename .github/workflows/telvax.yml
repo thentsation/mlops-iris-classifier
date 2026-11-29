@@ -1,0 +1,55 @@
+name: Telvax
+
+# The Telvax version (telvax/): check, format, tests, training, and the service answering.
+on:
+  pull_request:
+    paths: ["telvax/**", ".github/workflows/telvax.yml"]
+  push:
+    branches: [main, feat/telvax]
+    paths: ["telvax/**", ".github/workflows/telvax.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: telvax
+    steps:
+      - uses: actions/checkout@v7
+      # std.ml and the native forest of `learn` are in the `develop` branch of Telvax and not yet in a release.
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Telvax from develop
+        run: cargo install --locked --git https://github.com/telvax/telvax --branch develop telvax_cli telvax_pkg
+      # The packages are published to the registry after Telvax 1.0.0 (telvax/telvax#390); until then a registry is
+      # made here from their repositories.
+      - name: A registry with learn and mlflow
+        run: |
+          for p in learn mlflow; do
+            git clone -q --depth 1 https://github.com/telvax/$p "$RUNNER_TEMP/$p"
+            (cd "$RUNNER_TEMP/$p" && tvpm publish --registry "$RUNNER_TEMP/registry")
+          done
+          echo "TVPM_REGISTRY=$RUNNER_TEMP/registry" >> "$GITHUB_ENV"
+      - run: tvpm install
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: The data (dvc pull, from the remote committed in .dvc-storage)
+        working-directory: .
+        run: pip install -q dvc && dvc pull
+      - name: Check, format and tests
+        run: |
+          for f in src/*.tvx; do telvax check "$f"; telvax fmt --check "$f"; done
+          for f in src/*_test.tvx; do telvax test "$f"; done
+      - name: Train
+        run: tvpm run main
+      - name: The service answers
+        run: |
+          telvax serve src/service.tvx --port 3000 &
+          for i in $(seq 1 30); do curl -fs localhost:3000/readyz && break; sleep 1; done
+          curl -fs -X POST localhost:3000/classify -H 'content-type: application/json' -d '{"input_series":[[5.1,3.5,1.4,0.2],[6.7,3.0,5.2,2.3]]}' | tee answer.json
+          grep -q '\[0,2\]' answer.json
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:3000/classify -H 'content-type: application/json' -d '{"input_series":[1,2]}')" = 422 ]

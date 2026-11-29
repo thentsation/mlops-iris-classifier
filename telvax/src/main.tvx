@@ -1,0 +1,18 @@
+# src/main.py: load, train, log to MLflow, save the model.
+#   tvpm run main                                    # ../data/iris.csv, models/iris_classifier.tvxmodel
+#   MLFLOW_TRACKING_URI=http://localhost:5000 tvpm run main
+from data import load_data
+from train import train, N_ESTIMATORS, SEED
+from registry import log_model_mlflow, save_model, tracking, DEFAULT_MODEL_PATH
+
+fn main(data: Text = "../data/iris.csv", model_path: Text = DEFAULT_MODEL_PATH, trees: Int = N_ESTIMATORS) -> Result[Text, Text]:
+    let t = load_data(data)?
+    let (model, accuracy) = train(t, trees, SEED)
+    match tracking():
+        case Ok(c):
+            let run = log_model_mlflow(c, model, [("n_estimators", f"{trees}")], [("accuracy", accuracy)])?
+            std.log.info(f"logged to MLflow, run {run}")
+        case Err(e):
+            std.log.info(f"no MLflow: {e}")
+    save_model(model, model_path)?
+    Ok(f"Model trained and saved. Accuracy: {accuracy}")

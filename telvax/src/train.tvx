@@ -1,0 +1,21 @@
+# src/training/train_model.py: an 80/20 split with a seed, RandomForestClassifier(n_estimators=100, random_state=42),
+# and the accuracy on the test rows.
+from learn.tree import Forest, fit_forest_classifier, predict_classes
+from data import Flower, features, labels
+
+let N_ESTIMATORS: Int = 100
+let SEED: Int = 42
+
+fn train(t: Table[Flower], trees: Int, seed: Int) -> (Forest, Float):
+    let (train_rows, test_rows) = std.ml.split(t, 0.2, seed)
+    let model = fit_forest_classifier(features(train_rows), labels(train_rows), trees, seed)
+    let predicted = predict_classes(model, features(test_rows))
+    (model, std.ml.accuracy(labels(test_rows), predicted))
+
+# The class numbers of the rows, as the Python model's `predict` gives them.
+fn classify(model: Forest, rows: List[List[Float]]) -> List[Int]:
+    predict_classes(model, rows) |> std.iter.map(c => class_number(c))
+
+fn class_number(label: Text) -> Int:
+    let n: Result[Int, Text] = std.json.parse(label)
+    n.unwrap_or(-1)

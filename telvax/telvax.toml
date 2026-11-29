@@ -1,0 +1,10 @@
+[package]
+name = "mlops_iris_classifier"
+version = "0.1.0"
+edition = "2026"
+description = "Iris classifier: the Telvax version of this repository (a random forest tracked in MLflow and served over HTTP)"
+entry = "src/main.tvx"
+
+[dependencies]
+learn = "^0.1"
+mlflow = "^0.1"

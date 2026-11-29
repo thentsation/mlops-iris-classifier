@@ -20,7 +20,9 @@ RUN telvax build --serve src/service.tvx -o /out/service
 FROM builder AS test
 RUN for f in src/*_test.tvx; do telvax test "$f" || exit 1; done
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/base-nossl-debian12:nonroot
+# Without OpenSSL, which the binary does not use (the libssl3 of cc-debian12 keeps CVEs that scanners flag).
+COPY --from=builder /lib/*-linux-gnu/libgcc_s.so.1 /usr/lib/
 ARG APP_VERSION=0.0.0-dev
 ENV APP_VERSION=${APP_VERSION}
 COPY --from=builder /out/service /service
